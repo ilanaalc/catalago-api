@@ -2,7 +2,9 @@
 using Microsoft.AspNetCore.Mvc;
 using CatalagoAPI.Data.Context;
 using CatalagoAPI.Models;
+using CatalagoAPI.Filters;
 using Microsoft.EntityFrameworkCore;
+
 
 namespace CatalagoAPI.Controllers
 {
@@ -19,16 +21,12 @@ namespace CatalagoAPI.Controllers
         }
 
         [HttpGet]
-        public ActionResult<IEnumerable<Categoria>> Get()
+        [ServiceFilter(typeof(ApiLoggingFilter))]
+        public async Task<ActionResult<IEnumerable<Categoria>>> Get()
         {
             try
             {
-                var categoria = _context.Categorias.ToList();
-                if (categoria == null)
-                {
-                    return NotFound("As categorias não foram encontradas");
-                }
-                return categoria;
+                return await _context.Categorias.AsNoTracking().ToListAsync();
             }
             catch (Exception)
             {
