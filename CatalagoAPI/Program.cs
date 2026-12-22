@@ -1,5 +1,6 @@
 using CatalagoAPI.Data.Context;
 using CatalagoAPI.Filters;
+using CatalagoAPI.Repositories;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -24,6 +25,7 @@ builder.Services.AddDbContext<AplicationDbContext>(options =>
                 ServerVersion.AutoDetect(mySqlConnection)));
 
 builder.Services.AddScoped<ApiLoggingFilter>();
+builder.Services.AddScoped<ICategoriaRepository,CategoriaRepository>();
 
 var app = builder.Build();
 

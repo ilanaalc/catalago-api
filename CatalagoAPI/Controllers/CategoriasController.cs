@@ -4,6 +4,7 @@ using CatalagoAPI.Data.Context;
 using CatalagoAPI.Models;
 using CatalagoAPI.Filters;
 using Microsoft.EntityFrameworkCore;
+using CatalagoAPI.Repositories;
 
 
 namespace CatalagoAPI.Controllers
@@ -12,48 +13,33 @@ namespace CatalagoAPI.Controllers
     [ApiController]
     public class CategoriasController : ControllerBase
     {
+        private readonly ICategoriaRepository _repository;
 
-        private readonly AplicationDbContext _context;
-
-        public CategoriasController(AplicationDbContext context)
+        public CategoriasController(ICategoriaRepository repository)
         {
-            _context = context;
+            _repository = repository;
         }
+
 
         [HttpGet]
         [ServiceFilter(typeof(ApiLoggingFilter))]
-        public async Task<ActionResult<IEnumerable<Categoria>>> Get() => await _context.Categorias.AsNoTracking().ToListAsync();
+        public ActionResult<IEnumerable<Categoria>> Get()
+        {
+            var categorias = _repository.GetCategorias();
+            return Ok(categorias);
+        }
 
         [HttpGet("{id:int}", Name = "ObterCategoria")]
         public ActionResult<Categoria> Get(int id)
         {
-            var categoria = _context.Categorias.FirstOrDefault(c => c.CategoriaId == id);
+            var categoria = _repository.GetCategoria(id);
 
             if (categoria == null)
             {
                 return NotFound("A categoria informada não foi encontrada");
             }
 
-            return categoria;
-        }
-
-        [HttpGet("produtos/{id:int}")]
-        public ActionResult<Categoria> GetProdutosCategoriaId(int id)
-        {
-            var categoria = _context.Categorias.Include(c => c.Produtos).FirstOrDefault(c => c.CategoriaId == id);
-
-            if (categoria == null)
-            {
-                return NotFound("A categoria informada não foi encontrada");
-            }
-
-            return categoria;
-        }
-
-        [HttpGet("produtos")]
-        public ActionResult<IEnumerable<Categoria>> GetProdutoCategorias()
-        {
-            return _context.Categorias.Include(p => p.Produtos).ToList();
+            return Ok(categoria);
         }
 
         [HttpPost]
@@ -64,8 +50,7 @@ namespace CatalagoAPI.Controllers
                 return BadRequest();
             }
 
-            _context.Categorias.Add(categoria);
-            _context.SaveChanges();
+            _repository.Create(categoria);
 
             return new CreatedAtRouteResult("ObterCategoria", 
                 new { id = categoria.CategoriaId }, categoria);
@@ -79,8 +64,7 @@ namespace CatalagoAPI.Controllers
                 return NotFound();
             }
 
-            _context.Entry(categoria).State = EntityState.Modified;
-            _context.SaveChanges();
+            _repository.Update(categoria);
 
             return Ok(categoria);
         }
@@ -88,16 +72,15 @@ namespace CatalagoAPI.Controllers
         [HttpDelete]
         public ActionResult Delete(int id)
         {
-            var categoria = _context.Categorias.FirstOrDefault(c => c.CategoriaId == id);
+            var categoria = _repository.GetCategoria(id);
             if(categoria is null)
             {
                 return NotFound();
             }
 
-            _context.Categorias.Remove(categoria);
-            _context.SaveChanges();
+            var categoriaExcluida = _repository.Delete(id);
 
-            return Ok();
+            return Ok(categoriaExcluida);
         }
 
     }
