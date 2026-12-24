@@ -1,7 +1,6 @@
-﻿using CatalagoAPI.Data.Context;
+﻿using CatalagoAPI.Models;
+using CatalagoAPI.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using CatalagoAPI.Models;
 
 namespace CatalagoAPI.Controllers
 {
@@ -9,31 +8,30 @@ namespace CatalagoAPI.Controllers
     [ApiController]
     public class ProdutosController : ControllerBase
     {
-        private readonly AplicationDbContext _context; //Injeta uma classe do DbContext
+        private readonly IProdutoRepository _repository;
 
-        public ProdutosController(AplicationDbContext context)
+        public ProdutosController(IProdutoRepository repository)
         {
-            _context = context;
+            _repository = repository;
         }
 
-        // Action methods go here
         [HttpGet]
         public ActionResult<IEnumerable<Produto>> Get()
         {
-            var produtos = _context.Produtos.ToList(); //Acesso a tabela de produtos
+            var produtos = _repository.GetProdutos().ToList();
             
-            if(produtos is null)
+            if(produtos.Count == 0)
             {
                 return NotFound("Produtos não encontrados");
             }
 
-            return produtos;
+            return Ok(produtos);
         }
 
         [HttpGet("{id:int}", Name="ObterProduto")]
         public ActionResult<Produto> Get(int id)
         {
-            var produto = _context.Produtos.FirstOrDefault(p => p.ProdutoId == id);
+            var produto = _repository.Get(id);
             if(produto == null)
             {
                 return NotFound("Produto não encontrado");
@@ -50,52 +48,36 @@ namespace CatalagoAPI.Controllers
                 return BadRequest();
             }
 
-            _context.Produtos.Add(produto); //O método add vai incluir o produto no contexto
-            _context.SaveChanges(); //Persiste os dados na tabela do banco de dados
+            var novoProduto = _repository.Create(produto);
 
-            //Deve informar o produto criado no cabeçalho location da requiição http
-            //nome da rota + o id que foi incluido + objeto
             return new CreatedAtRouteResult("ObterProduto", 
-                new { id = produto.ProdutoId }, produto);
-
+                new { id = novoProduto.ProdutoId }, novoProduto);
         }
 
         [HttpPut("{id:int}")]
         public ActionResult Put(int id, Produto produto)
         {
-            //Verificar se o id que estou informando é diferente do produtoId do body do request
+      
             if(id != produto.ProdutoId)
-            {
                 return BadRequest();
-            }
 
-            //O contexto precisa ser informado que a entidade produto está em um estado modificado
-            _context.Entry(produto).State = EntityState.Modified;
-            _context.SaveChanges();
+            bool atualizado = _repository.Update(produto);
 
-            //Retorno
-            return Ok(produto);
-
+            if (atualizado)
+                return Ok(produto);
+            else
+                return StatusCode(500, $"Falha ao atualizar o produto de id = {id}");
         }
 
         [HttpDelete("{id:int}")]
         public ActionResult Delete(int id)
         {
-            //Busco o produto no contexto
-            var produto = _context.Produtos.FirstOrDefault(p => p.ProdutoId == id);
+            bool deletado = _repository.Delete(id);
 
-            //Verifico se ele é null
-            if(produto is null)
-            {
-                return NotFound("Produto não encontrado");
-            }
-
-            //Se existe (não é null) remove ele no contexto e persisto os dados
-            _context.Produtos.Remove(produto);
-            _context.SaveChanges();
-
-            //Retorno ok
-            return Ok();
+            if (deletado)
+                return Ok($"Produto de id {id} foi deletado");
+            else
+                return StatusCode(500, $"Falha ao excluir o produto de id = {id}");
         }
     }
 }
